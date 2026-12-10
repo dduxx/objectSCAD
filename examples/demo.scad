@@ -11,7 +11,7 @@ bracket = Difference([
 // 2D shape extruded into 3D.
 disc = LinearExtrude(4, Circle(r = 8));
 
-renderObject(Union([
+render_object(Union([
     Translate([0, 0, 0], bracket),
     Translate([24, 0, 0], disc),
 ]));
