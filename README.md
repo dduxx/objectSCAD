@@ -164,6 +164,15 @@ scad/
       booleans.scad               # Union, Difference, Intersection, Hull, Subtract
     operations/
       operations.scad             # LinearExtrude, RotateExtrude, Offset
+test/                             # buildscad assemblies run by CI
+  base/
+    core.scad
+    shapes/
+      2d.scad
+      3d.scad
+    transformations/transforms.scad
+    booleans/booleans.scad
+    operations/operations.scad
 examples/
-  demo.scad                       # runnable example
+  demo.scad                       # hand-run example (not a build assembly)
 ```
