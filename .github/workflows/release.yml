@@ -10,7 +10,8 @@ jobs:
     if: github.event.pull_request.merged == true
     permissions:
       contents: write
-    uses: dduxx/buildscad-workflows/.github/workflows/release.yml@v2.0.1
+    uses: dduxx/buildscad-workflows/.github/workflows/release.yml@v2.1.0
     with:
       openscad: openscad-nightly
-      build_artifacts: false
+      build_artifacts: true
+      zip_artifacts: false
