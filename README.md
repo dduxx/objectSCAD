@@ -65,13 +65,17 @@ Every Object carries a `metadata` sub-object:
   children, so it is always exact for the whole tree.
 - `debug` — `#` highlight.
 - `transparent` — `%` background.
-- `root` — `!` show-only.
+- `show_only` — `!` show only.
+- `disable` — `*` hide (removed from the model).
+- `module_source` — names the extension module that renders this Object
+  (`undef` for built-ins).
 
 ```openscad
 echo(Circle(5).metadata.bbox);           // [[-5,-5,0],[5,5,0]]
 render_object(Circle(5).debug());        // '#'
 render_object(Square(5).transparent());  // '%'
-render_object(Cube(3).root());           // '!'
+render_object(Cube(3).show_only());      // '!'
+render_object(Cube(3).disable());        // '*'
 ```
 
 ### Builder methods
@@ -142,11 +146,58 @@ render_object(
 | `is_valid_object(o)` | True if `o` is a valid Object. |
 | `get_type(o)` | The type tag string of an Object. |
 | `render_object(o)` | Render an Object into geometry (module). |
+| `render_object_extension(o)` | Extension hook; redefine to render non-built-in types (module). |
 
 Argument details and defaults are documented inline above each function in
 `scad/base/core.scad`, `scad/base/shapes/2d.scad`, `scad/base/shapes/3d.scad`,
 `scad/base/transformations/transforms.scad`, `scad/base/booleans/booleans.scad`
 and `scad/base/operations/operations.scad`.
+
+## Extensions
+
+Other libraries can inject their own shape "classes" that render through
+`render_object` like any built-in. An extension:
+
+1. builds its classes with `_with_methods(...)` and tags the metadata with a
+   `module_source` name, and
+2. redefines `render_object_extension(o)` to emit that geometry (native modules
+   are fine here).
+
+```openscad
+// widget.scad
+use <objectSCAD/scad/main.scad>;
+
+function Widget(size) = _with_methods(object(
+    type = "widget",
+    size = size,
+    metadata = _metadata([[-size/2, -size/2, 0], [size/2, size/2, 0]], module_source = "widgetlib")
+));
+
+module render_object_extension(o) {
+    if (o.type == "widget") linear_extrude(o.size) square(o.size, center = true);
+    else assert(false, str("unknown type '", o.type, "'"));
+}
+```
+
+```openscad
+// consumer
+include <objectSCAD/scad/main.scad>   // must be `include`, not `use`
+include <widget.scad>
+
+render_object(Widget(5).translate([10, 0, 0]));
+```
+
+Notes:
+
+- `include` (not `use`) is required, since redefining `render_object_extension`
+  relies on OpenSCAD's "last module definition wins" and `use` doesn't inline
+  overridable definitions.
+- For **multiple** native extensions: each ships a uniquely-named
+  `module <module_source>_render(o)`; the consumer writes the single
+  `render_object_extension(o)` as a forward-on-`module_source` switch.
+- Extension classes must still set a unique `type` (for `is_valid_object` /
+  `get_type`) and a `module_source` (so a dispatcher can route to the right
+  renderer).
 
 ## Project layout
 
@@ -173,6 +224,7 @@ test/                             # buildscad assemblies run by CI
     transformations/transforms.scad
     booleans/booleans.scad
     operations/operations.scad
+    extensions.scad
 examples/
   demo.scad                       # hand-run example (not a build assembly)
 ```
