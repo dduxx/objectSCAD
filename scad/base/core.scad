@@ -30,11 +30,15 @@ function get_type(o) = is_valid_object(o) ? o.type : undef;
 //   bbox        = [[xmin, ymin, zmin], [xmax, ymax, zmax]]  (z = 0 for 2D)
 //   debug       -> '#' highlight
 //   transparent -> '%' background
-//   root        -> '!' show-only
+//   show_only   -> '!' show only
+//   disable     -> '*' hide (removed from the model)
+//   module_source -> name of the extension module that renders this Object
+//                    (undef for built-in objects; set by extensions)
 // Transforms and booleans recompute `bbox` from their children so the box always
 // encloses the final geometry.
 
-function _metadata(bbox) = object(bbox = bbox, debug = false, transparent = false, root = false);
+function _metadata(bbox, module_source = undef) =
+    object(bbox = bbox, debug = false, transparent = false, show_only = false, disable = false, module_source = module_source);
 
 // element-wise min/max over a list of same-length vectors.
 function _min_components(vs) = [for (i = [0 : len(vs[0]) - 1]) min([for (v = vs) v[i]])];
@@ -104,8 +108,11 @@ function _with_methods(obj) = object(
     transparent = function(v = true) _with_methods(
         object(obj, metadata = object(obj.metadata, transparent = v))
     ),
-    root = function(v = true) _with_methods(
-        object(obj, metadata = object(obj.metadata, root = v))
+    show_only = function(v = true) _with_methods(
+        object(obj, metadata = object(obj.metadata, show_only = v))
+    ),
+    disable = function(v = true) _with_methods(
+        object(obj, metadata = object(obj.metadata, disable = v))
     )
 );
 
@@ -114,14 +121,16 @@ function _with_methods(obj) = object(
 
 // Module: render_object(o)
 // Description: turns an Object into geometry, dispatching on its type tag and
-//   applying any preview modifier (`root`, `transparent`, `debug`) from its
-//   metadata.
+//   applying any modifier (`disable`, `show_only`, `transparent`, `debug`) from
+//   its metadata.
 // Arguments:
 //   o = the Object to render. required
 module render_object(o) {
     assert(is_valid_object(o), "render_object: argument is not an Object");
 
-    if (o.metadata.root) {
+    if (o.metadata.disable) {
+        * _render_body(o);
+    } else if (o.metadata.show_only) {
         ! _render_body(o);
     } else if (o.metadata.transparent) {
         % _render_body(o);
@@ -236,6 +245,16 @@ module _render_body(o) {
             }
         }
     } else {
-        assert(false, str("render_object: unknown object type '", t, "'"));
+        render_object_extension(o);
     }
+}
+
+// Module: render_object_extension(o)
+// Description: extension point for rendering objects whose type tag is not built
+//   in. Extension libraries redefine this module (after `include`ing main.scad)
+//   and dispatch on `o.type` / `o.metadata.module_source`.
+// Arguments:
+//   o = the Object to render
+module render_object_extension(o) {
+    assert(false, str("render_object: unknown object type '", o.type, "'"));
 }

@@ -1,6 +1,6 @@
 // objectSCAD 3D shapes
 //
-// Each Object carries `metadata = { bbox, debug, transparent, root }` and builder
+// Each Object carries `metadata = { bbox, debug, transparent, show_only, disable }` and builder
 // methods (difference/translate/linear_extrude/...) via `_with_methods`.
 
 use <../core.scad>

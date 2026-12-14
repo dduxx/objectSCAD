@@ -20,7 +20,11 @@ assert(Sphere(3).metadata.bbox == [[-3, -3, -3], [3, 3, 3]]);
 assert(!Circle(1).metadata.debug);
 assert(Circle(1).debug().metadata.debug);
 assert(Circle(1).transparent().metadata.transparent);
-assert(Circle(1).root().metadata.root);
+assert(Circle(1).show_only().metadata.show_only);
+assert(!Circle(1).metadata.disable);
+assert(Circle(1).disable().metadata.disable);
+assert(has_key(Circle(1).metadata, "module_source"));
+assert(is_undef(Circle(1).metadata.module_source));
 
 // builder methods return valid objects and chain
 assert(is_valid_object(Circle(5).translate([1, 0, 0])));
@@ -29,3 +33,4 @@ assert(get_type(Circle(5).linear_extrude(2)) == "linear_extrude");
 
 // renders something so the exported STL is not empty
 render_object(Cube(1));
+render_object(Sphere(2).disable());
