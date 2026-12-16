@@ -1,7 +1,8 @@
 // objectSCAD transformations
 //
 // Each transform takes a child object and returns a new Object whose metadata
-// bbox encloses the transformed child.
+// bbox encloses the transformed child (or `undef` if the child's bbox is
+// unknown, e.g. for extension classes).
 
 use <../core.scad>
 
@@ -12,13 +13,10 @@ use <../core.scad>
 // Arguments:
 //   v = the [x, y, z] translation vector. required
 //   child = the object to translate. required
-function Translate(v, child) = _with_methods(
-    object(
-        type = "translate",
-        v = v,
-        child = child,
-        metadata = _metadata(_bbox([for (c = _bbox_corners(child.metadata.bbox)) c + v]))
-    )
+function Translate(v, child) = _object(
+    "translate",
+    object(v = v, child = child),
+    _metadata(_child_bbox(child, function(c) c + v))
 );
 
 
@@ -30,13 +28,10 @@ function Translate(v, child) = _with_methods(
 //   v = the scale factor, either a single number (uniform) or an [x, y, z]
 //     vector (per axis). required
 //   child = the object to scale. required
-function Scale(v, child) = _with_methods(
-    object(
-        type = "scale",
-        v = v,
-        child = child,
-        metadata = _metadata(_bbox([for (c = _bbox_corners(child.metadata.bbox)) _scale_point(c, v)]))
-    )
+function Scale(v, child) = _object(
+    "scale",
+    object(v = v, child = child),
+    _metadata(_child_bbox(child, function(c) _scale_point(c, v)))
 );
 
 
@@ -48,13 +43,10 @@ function Scale(v, child) = _with_methods(
 //   v = the normal of the mirror plane, e.g. [1, 0, 0] for an x mirror.
 //     required
 //   child = the object to mirror. required
-function Mirror(v, child) = _with_methods(
-    object(
-        type = "mirror",
-        v = v,
-        child = child,
-        metadata = _metadata(_bbox([for (c = _bbox_corners(child.metadata.bbox)) _mirror_point(c, v)]))
-    )
+function Mirror(v, child) = _object(
+    "mirror",
+    object(v = v, child = child),
+    _metadata(_child_bbox(child, function(c) _mirror_point(c, v)))
 );
 
 
@@ -65,17 +57,11 @@ function Mirror(v, child) = _with_methods(
 //   a = the rotation, either a single angle in degrees about the z axis or an
 //     [x, y, z] vector of angles. required
 //   child = the object to rotate. required
-function Rotate(a, child) = _with_methods(
-    object(
-        type = "rotate",
-        a = a,
-        child = child,
-        metadata = _metadata(
-            _bbox([
-                for (c = _bbox_corners(child.metadata.bbox))
-                    is_num(a) ? _rotate_z(c, a) : _rotate_euler(c, a)
-            ])
-        )
+function Rotate(a, child) = _object(
+    "rotate",
+    object(a = a, child = child),
+    _metadata(
+        _child_bbox(child, function(c) is_num(a) ? _rotate_z(c, a) : _rotate_euler(c, a))
     )
 );
 
@@ -88,16 +74,10 @@ function Rotate(a, child) = _with_methods(
 //   a = the rotation angle in degrees. required
 //   v = the axis to rotate about. required
 //   child = the object to rotate. required
-function RotateAxis(a, v, child) = _with_methods(
-    object(
-        type = "rotate_axis",
-        a = a,
-        v = v,
-        child = child,
-        metadata = _metadata(
-            _bbox([
-                for (c = _bbox_corners(child.metadata.bbox)) _rotate_axis(c, a, v)
-            ])
-        )
+function RotateAxis(a, v, child) = _object(
+    "rotate_axis",
+    object(a = a, v = v, child = child),
+    _metadata(
+        _child_bbox(child, function(c) _rotate_axis(c, a, v))
     )
 );

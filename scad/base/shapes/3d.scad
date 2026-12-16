@@ -17,13 +17,10 @@ use <../core.scad>
 function Sphere(r = undef, d = undef) = let(
     rad = !is_undef(d) ? d / 2 : r
 )
-    _with_methods(
-        object(
-            type = "sphere",
-            r = r,
-            d = d,
-            metadata = _metadata([[-rad, -rad, -rad], [rad, rad, rad]])
-        )
+    _object(
+        "sphere",
+        object(r = r, d = d),
+        _metadata([[-rad, -rad, -rad], [rad, rad, rad]])
     );
 
 
@@ -40,13 +37,10 @@ function Cube(size = 1, center = false) = let(
     mn = center ? -s3 / 2 : [0, 0, 0],
     mx = center ?  s3 / 2 : s3
 )
-    _with_methods(
-        object(
-            type = "cube",
-            size = size,
-            center = center,
-            metadata = _metadata([mn, mx])
-        )
+    _object(
+        "cube",
+        object(size = size, center = center),
+        _metadata([mn, mx])
     );
 
 
@@ -87,19 +81,10 @@ function Cylinder(
     zmin = center ? -h / 2 : 0,
     zmax = center ?  h / 2 : h
 )
-    _with_methods(
-        object(
-            type = "cylinder",
-            h = h,
-            r = r,
-            r1 = r1,
-            r2 = r2,
-            d = d,
-            d1 = d1,
-            d2 = d2,
-            center = center,
-            metadata = _metadata([[-rmax, -rmax, zmin], [rmax, rmax, zmax]])
-        )
+    _object(
+        "cylinder",
+        object(h = h, r = r, r1 = r1, r2 = r2, d = d, d1 = d1, d2 = d2, center = center),
+        _metadata([[-rmax, -rmax, zmin], [rmax, rmax, zmax]])
     );
 
 
@@ -122,12 +107,8 @@ function Polyhedron(
     ys = [ for (p = points) p.y ],
     zs = [ for (p = points) p.z ]
 )
-    _with_methods(
-        object(
-            type = "polyhedron",
-            points = points,
-            faces = faces,
-            triangles = triangles,
-            metadata = _metadata([[min(xs), min(ys), min(zs)], [max(xs), max(ys), max(zs)]])
-        )
+    _object(
+        "polyhedron",
+        object(points = points, faces = faces, triangles = triangles),
+        _metadata([[min(xs), min(ys), min(zs)], [max(xs), max(ys), max(zs)]])
     );

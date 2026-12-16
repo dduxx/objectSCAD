@@ -11,9 +11,9 @@ variable or returned from a function).
 
 ## Requirements
 
-- **OpenSCAD nightly / dev snapshot** (2025.07.11 or newer) — the library is
+- **OpenSCAD nightly / dev snapshot** (2025.07.11 or newer): the library is
   built on the experimental `object()` data type.
-- **[buildscad](https://github.com/dduxx/buildscad)** (optional) — for building
+- **[buildscad](https://github.com/dduxx/buildscad)**: for building
   assemblies and managing dependencies.
 
 > This library targets OpenSCAD nightly only; it will not work on stable
@@ -68,7 +68,7 @@ Every Object carries a `metadata` sub-object:
 - `show_only` — `!` show only.
 - `disable` — `*` hide (removed from the model).
 - `module_source` — names the extension module that renders this Object
-  (`undef` for built-ins).
+  (`undef` for the base modules).
 
 ```openscad
 echo(Circle(5).metadata.bbox);           // [[-5,-5,0],[5,5,0]]
@@ -147,6 +147,7 @@ render_object(
 | `get_type(o)` | The type tag string of an Object. |
 | `render_object(o)` | Render an Object into geometry (module). |
 | `render_object_extension(o)` | Extension hook; redefine to render non-built-in types (module). |
+| `extension_methods(o)` | Extension hook; redefine to add builder methods to every Object (function). |
 
 Argument details and defaults are documented inline above each function in
 `scad/base/core.scad`, `scad/base/shapes/2d.scad`, `scad/base/shapes/3d.scad`,
@@ -156,7 +157,7 @@ and `scad/base/operations/operations.scad`.
 ## Extensions
 
 Other libraries can inject their own shape "classes" that render through
-`render_object` like any built-in. An extension:
+`render_object` like any base class. An extension:
 
 1. builds its classes with `_with_methods(...)` and tags the metadata with a
    `module_source` name, and
@@ -187,6 +188,32 @@ include <widget.scad>
 render_object(Widget(5).translate([10, 0, 0]));
 ```
 
+### Injecting builder methods
+
+An extension can add fluent methods to *every* Object (built-ins included) by
+redefining `extension_methods(o)`, which returns an `object()` of extra members
+that are merged into each Object's method set:
+
+```openscad
+// up.scad
+include <objectSCAD/scad/main.scad>;
+
+function extension_methods(obj) = object(
+    up = function(z = 0) Translate([0, 0, z], obj)
+);
+```
+
+```openscad
+include <objectSCAD/scad/main.scad>;
+include <up.scad>;
+
+render_object(Cube(4).up(5));                 // .up works on the core Cube
+assert(Cube(1).up(3).metadata.bbox == [[0,0,3],[1,1,4]]);
+```
+
+Methods are just functions returning transformed Objects, so `bbox`, chaining and
+rendering all compose normally.
+
 Notes:
 
 - `include` (not `use`) is required, since redefining `render_object_extension`
@@ -198,12 +225,76 @@ Notes:
 - Extension classes must still set a unique `type` (for `is_valid_object` /
   `get_type`) and a `module_source` (so a dispatcher can route to the right
   renderer).
+- For **multiple** extensions adding methods: `extension_methods` is also
+  redefinition-based, so compose them in one override, e.g.
+  `extension_methods(o) = object(bosl2_methods(o), gears_methods(o));`.
+
+### Bundled BOSL2 extension
+
+`scad/main_ext.scad` is the entrypoint for all builtin extensions bundled with
+the library. It currently bundles the BOSL2 plugin, whose classes mirror BOSL2's
+modules verbatim (same parameter names and defaults), plus fluent transform
+methods (`move`/`left`/`up`/`rot`/`skew`/`tilt`/…). BOSL2 is declared as an
+*optional* dependency in `deps.json` and is pulled when buildscad runs with
+`--include-optional`:
+
+```openscad
+include <objectSCAD/scad/main_ext.scad>;
+
+render_object(Cube(2).up(3).rot(45));                              // core Cube overridden by BOSL2
+render_object(Cyl(h = 20, r = 6, anchor = BOTTOM).up(2));
+render_object(RegularNgon(n = 5, r = 10).linear_extrude(2));
+```
+
+Wrappers include — 3D: `Cuboid`, `Cyl`, `Prismoid`, `Spheroid`, `Tube`, `Torus`,
+`Wedge`, `Octahedron`, `XCyl`, `YCyl`, `ZCyl`, `Hemicyl`, `Text3d`, `Fillet`,
+`Heightfield`, `Ruler`, `RegularPrism`, `RectTube`, `PieSlice`, `Teardrop`,
+`Onion`, `PathText`, `CylindricalHeightfield`, `TexturedTile`; 2D: `Rect`,
+`Ellipse`, `RegularNgon`, `Trapezoid`, `Egg`, `Semicircle`, `Squircle`,
+`Supershape`, `Text`, `Round2d`, `Shell2d`, `Projection`, `Star`, `Ring`,
+`RightTriangle`, `Pentagon`, `Hexagon`, `Octagon`, `Teardrop2d`, `Keyhole`,
+`ReuleauxPolygon`, `JitteredPoly`, `GluedCircles`; transforms:
+`Move`/`Left`/`Right`/`Fwd`/`Back`/`Up`/`Down`/`XMove`/`YMove`/`ZMove`,
+`Rot`/`XRot`/`YRot`/`ZRot`, `XScale`/`YScale`/`ZScale`, `XFlip`/`YFlip`/`ZFlip`,
+`Tilt`, `Skew`; sweep operations: `LinearSweep`, `RotateSweep`, `PathSweep`,
+`OffsetSweep`, `OffsetStroke`, `Skin`, `SpiralSweep`, `PathSweep2d`, `Sweep`,
+`ConvexOffsetExtrude`, `BentCutoutMask`, `RoundedPrism`.
+
+Any name that collides with a base class, function, or fluent method is
+**always overridden by the extension** when BOSL2 is loaded — the BOSL2 version
+wins, unconditionally. This covers the base shape wrappers (`Cube`, `Cylinder`,
+`Sphere`, `Polyhedron`, `Square`, `Circle`, `Polygon`, `Surface`), the base
+transform classes/methods (`Translate`/`Rotate`/`Scale`/`Mirror` →
+`.translate`/`.rotate`/`.scale`/`.mirror`), and the base operation
+classes/methods (`LinearExtrude`/`RotateExtrude` → `.linear_extrude`/
+`.rotate_extrude`). Among multiple extensions, the last-loaded one wins.
+
+The sweep operations mirror BOSL2's data-first API: they take a region/path
+(`region`/`shape`/`path` member) rather than a 2D child, because OpenSCAD cannot
+recover path data from rendered geometry. Build the input with BOSL2's path
+functions (which share the shape names above):
+
+```openscad
+render_object(LinearSweep([rect(10)], height = 5));   // [rect(10)] -> region
+render_object(RotateSweep([[2, -1], [4, -1], [4, 1], [2, 1]]));
+render_object(PathSweep(circle(d = 3), path3d(arc(d = 20, angle = 90))));
+render_object(OffsetSweep(circle(d = 10), height = 10));
+```
+
+Every Object (base and extension) stores its construction parameters under a
+`params` sub-object (`o.params.size`, `o.params.child`, …), keeping them
+separate from `type`/`metadata` and the fluent methods. This means a parameter
+named like a method (`scale`, `offset`, …) never shadows `.scale`/`.offset`.
+
+Extension objects carry an `undef` bbox (not measured); that `undef` propagates
+through the base transforms, booleans and operations.
 
 ## Project layout
 
 ```
 scad/
   main.scad                       # library entry point (use this from your project)
+  main_ext.scad                   # extensions entry point (core + builtin extensions)
   base/
     core.scad                     # renderer, helpers, builder methods
     shapes/
@@ -215,6 +306,14 @@ scad/
       booleans.scad               # Union, Difference, Intersection, Hull, Subtract
     operations/
       operations.scad             # LinearExtrude, RotateExtrude, Offset
+    fluent.scad                   # standard fluent builder methods (_core_methods)
+  builtin/
+    bosl2/                        # bundled BOSL2 support (optional dep)
+      bosl2_core.scad             # BOSL2 plugin hub (bosl2_extension_methods + render)
+      transformations/transforms.scad   # BOSL2 transform classes + methods
+      shapes/2d.scad              # BOSL2 2D primitives (Rect/Ellipse/Egg/...)
+      shapes/3d.scad              # BOSL2 3D primitives (Cuboid/Cyl/...)
+      operations/operations.scad  # BOSL2 sweeps (LinearSweep/PathSweep/...)
 test/                             # buildscad assemblies run by CI
   base/
     core.scad
@@ -225,6 +324,12 @@ test/                             # buildscad assemblies run by CI
     booleans/booleans.scad
     operations/operations.scad
     extensions.scad
+    extension_methods.scad
+  builtin/
+    bosl2/transformations/transforms.scad
+    bosl2/shapes/2d.scad
+    bosl2/shapes/3d.scad
+    bosl2/operations/operations.scad
 examples/
   demo.scad                       # hand-run example (not a build assembly)
 ```
