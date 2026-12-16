@@ -52,6 +52,15 @@ function _bbox_corners(b) = [
     for (x = [b[0][0], b[1][0]], y = [b[0][1], b[1][1]], z = [b[0][2], b[1][2]]) [x, y, z]
 ];
 
+// bbox of a transformed child; undef if the child's bbox is undef (unknown).
+function _child_bbox(child, fn) =
+    is_undef(child.metadata.bbox) ? undef
+        : _bbox([for (c = _bbox_corners(child.metadata.bbox)) fn(c)]);
+
+// true if any object in the list has an undefined bbox.
+function _any_undef_bbox(objects) =
+    len([for (o = objects) if (is_undef(o.metadata.bbox)) o]) > 0;
+
 // point transforms
 function _scale_point(p, v) = is_num(v) ? p * v : [p[0] * v[0], p[1] * v[1], p[2] * v[2]];
 
@@ -77,31 +86,15 @@ function _rotate_axis(p, a, v) =
     c * p + s * _cross_product(u, p) + (1 - c) * d * u;
 
 
-// builder-style methods. Every Object gets these; each returns a fresh decorated
+// builder-style methods. Every Object gets these; returns a fresh decorated
 // Object so fluent chains (e.g. `Square(10).translate(v).difference(c)`) work.
-// Note: these reference constructors defined in base/shapes, base/transformations,
-// base/booleans and base/operations (late-bound), so the full method set
-// requires loading main.scad.
+// The standard fluent methods come from `_core_methods` (defined in fluent.scad)
+// and third-party extras from `extension_methods`. Extension methods are
+// applied after (and therefore override) the core methods. An Object's
+// parameters live under its `params` sub-object, so they never collide with
+// method names.
 function _with_methods(obj) = object(
     obj,
-    difference = function(o) Difference([obj, o]),
-    intersection = function(o) Intersection([obj, o]),
-    union = function(o) Union([obj, o]),
-    hull = function(o) Hull([obj, o]),
-    translate = function(v) Translate(v, obj),
-    rotate = function(a) Rotate(a, obj),
-    rotate_axis = function(a, v) RotateAxis(a, v, obj),
-    scale = function(v) Scale(v, obj),
-    mirror = function(v) Mirror(v, obj),
-    linear_extrude = function(
-        h,
-        center = false,
-        twist = undef,
-        scale = undef,
-        slices = undef
-    ) LinearExtrude(h, obj, center, twist, scale, slices),
-    rotate_extrude = function(angle = 360) RotateExtrude(obj, angle),
-    offset = function(r = undef, delta = undef) Offset(obj, r, delta),
     debug = function(v = true) _with_methods(
         object(obj, metadata = object(obj.metadata, debug = v))
     ),
@@ -113,8 +106,36 @@ function _with_methods(obj) = object(
     ),
     disable = function(v = true) _with_methods(
         object(obj, metadata = object(obj.metadata, disable = v))
-    )
+    ),
+    _core_methods(obj),
+    extension_methods(obj)
 );
+
+// Function: _object(type, params, metadata)
+// Description: shared object factory. Builds a new Object carrying its
+//   construction parameters under `params`, detached from the top level so
+//   parameter names can never shadow fluent methods.
+// Arguments:
+//   type = the type tag string
+//   params = object() of the constructor's parameters
+//   metadata = the metadata object (bbox, modifier flags, module_source)
+function _object(type, params, metadata) =
+    _with_methods(object(type = type, params = params, metadata = metadata));
+
+
+// standard fluent methods (translate/rotate/difference/...). Defined here as an
+// empty default and redefined by fluent.scad, which `use`s the transformation,
+// boolean and operation constructors the methods reference.
+function _core_methods(obj) = object();
+
+
+// Function: extension_methods(obj)
+// Description: extension point for injecting extra builder methods onto every
+//   Object. Returns an object() whose members are added to each Object's method
+//   set. Extensions redefine this function; the default adds nothing.
+// Arguments:
+//   obj = the Object being decorated
+function extension_methods(obj) = object();
 
 
 // ---------------------------------------------------------------------- render
@@ -145,102 +166,102 @@ module _render_body(o) {
     t = o.type;
 
     if (t == "circle") {
-        circle(r = o.r, d = o.d);
+        circle(r = o.params.r, d = o.params.d);
     } else if (t == "square") {
-        square(o.size, center = o.center);
+        square(o.params.size, center = o.params.center);
     } else if (t == "polygon") {
-        if (is_undef(o.paths)) {
-            polygon(o.points);
+        if (is_undef(o.params.paths)) {
+            polygon(o.params.points);
         } else {
-            polygon(o.points, o.paths);
+            polygon(o.params.points, o.params.paths);
         }
     } else if (t == "sphere") {
-        sphere(r = o.r, d = o.d);
+        sphere(r = o.params.r, d = o.params.d);
     } else if (t == "cube") {
-        cube(o.size, center = o.center);
+        cube(o.params.size, center = o.params.center);
     } else if (t == "cylinder") {
         cylinder(
-            h = o.h,
-            r = o.r,
-            r1 = o.r1,
-            r2 = o.r2,
-            d = o.d,
-            d1 = o.d1,
-            d2 = o.d2,
-            center = o.center
+            h = o.params.h,
+            r = o.params.r,
+            r1 = o.params.r1,
+            r2 = o.params.r2,
+            d = o.params.d,
+            d1 = o.params.d1,
+            d2 = o.params.d2,
+            center = o.params.center
         );
     } else if (t == "polyhedron") {
-        if (is_undef(o.triangles)) {
-            polyhedron(o.points, o.faces);
+        if (is_undef(o.params.triangles)) {
+            polyhedron(o.params.points, o.params.faces);
         } else {
-            polyhedron(o.points, o.triangles);
+            polyhedron(o.params.points, o.params.triangles);
         }
     } else if (t == "linear_extrude") {
         linear_extrude(
-            height = o.height,
-            center = o.center,
-            twist = o.twist,
-            scale = o.extrude_scale,
-            slices = o.slices
+            height = o.params.height,
+            center = o.params.center,
+            twist = o.params.twist,
+            scale = o.params.scale,
+            slices = o.params.slices
         ) {
-            render_object(o.child);
+            render_object(o.params.child);
         }
     } else if (t == "rotate_extrude") {
-        rotate_extrude(angle = o.angle) {
-            render_object(o.child);
+        rotate_extrude(angle = o.params.angle) {
+            render_object(o.params.child);
         }
     } else if (t == "offset") {
-        if (is_undef(o.r)) {
-            offset(delta = o.delta) {
-                render_object(o.child);
+        if (is_undef(o.params.r)) {
+            offset(delta = o.params.delta) {
+                render_object(o.params.child);
             }
         } else {
-            offset(r = o.r) {
-                render_object(o.child);
+            offset(r = o.params.r) {
+                render_object(o.params.child);
             }
         }
     } else if (t == "translate") {
-        translate(o.v) {
-            render_object(o.child);
+        translate(o.params.v) {
+            render_object(o.params.child);
         }
     } else if (t == "rotate") {
-        rotate(o.a) {
-            render_object(o.child);
+        rotate(o.params.a) {
+            render_object(o.params.child);
         }
     } else if (t == "rotate_axis") {
-        rotate(a = o.a, v = o.v) {
-            render_object(o.child);
+        rotate(a = o.params.a, v = o.params.v) {
+            render_object(o.params.child);
         }
     } else if (t == "scale") {
-        scale(o.v) {
-            render_object(o.child);
+        scale(o.params.v) {
+            render_object(o.params.child);
         }
     } else if (t == "mirror") {
-        mirror(o.v) {
-            render_object(o.child);
+        mirror(o.params.v) {
+            render_object(o.params.child);
         }
     } else if (t == "union") {
         union() {
-            for (c = o.children) {
+            for (c = o.params.children) {
                 render_object(c);
             }
         }
     } else if (t == "difference") {
         difference() {
-            render_object(o.children[0]);
-            for (i = [1 : len(o.children) - 1]) {
-                render_object(o.children[i]);
+            render_object(o.params.children[0]);
+            for (i = [1 : len(o.params.children) - 1]) {
+                render_object(o.params.children[i]);
             }
         }
     } else if (t == "intersection") {
         intersection() {
-            for (c = o.children) {
+            for (c = o.params.children) {
                 render_object(c);
             }
         }
     } else if (t == "hull") {
         hull() {
-            for (c = o.children) {
+            for (c = o.params.children) {
                 render_object(c);
             }
         }

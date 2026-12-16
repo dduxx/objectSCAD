@@ -1,7 +1,8 @@
 // objectSCAD booleans
 //
 // N-ary boolean combinations of a list of Objects. Each returns a new Object
-// whose metadata bbox is derived from its children.
+// whose metadata bbox is derived from its children (or `undef` if any child's
+// bbox is unknown).
 
 use <../core.scad>
 
@@ -11,15 +12,13 @@ use <../core.scad>
 //   as data and is only turned into geometry when passed to `render_object`.
 // Arguments:
 //   objects = a list of Objects to combine. required
-function Union(objects) = _with_methods(
-    object(
-        type = "union",
-        children = objects,
-        metadata = _metadata([
-            _min_components([ for (o = objects) o.metadata.bbox[0] ]),
-            _max_components([ for (o = objects) o.metadata.bbox[1] ])
-        ])
-    )
+function Union(objects) = _object(
+    "union",
+    object(children = objects),
+    _metadata(_any_undef_bbox(objects) ? undef : [
+        _min_components([ for (o = objects) o.metadata.bbox[0] ]),
+        _max_components([ for (o = objects) o.metadata.bbox[1] ])
+    ])
 );
 
 
@@ -30,12 +29,10 @@ function Union(objects) = _with_methods(
 // Arguments:
 //   objects = a list of at least two Objects; the first is the base and the
 //     rest are subtracted from it. required
-function Difference(objects) = _with_methods(
-    object(
-        type = "difference",
-        children = objects,
-        metadata = _metadata(objects[0].metadata.bbox)
-    )
+function Difference(objects) = _object(
+    "difference",
+    object(children = objects),
+    _metadata(objects[0].metadata.bbox)
 );
 
 
@@ -45,15 +42,13 @@ function Difference(objects) = _with_methods(
 //   `render_object`.
 // Arguments:
 //   objects = a list of at least two Objects to intersect. required
-function Intersection(objects) = _with_methods(
-    object(
-        type = "intersection",
-        children = objects,
-        metadata = _metadata([
-            _max_components([ for (o = objects) o.metadata.bbox[0] ]),
-            _min_components([ for (o = objects) o.metadata.bbox[1] ])
-        ])
-    )
+function Intersection(objects) = _object(
+    "intersection",
+    object(children = objects),
+    _metadata(_any_undef_bbox(objects) ? undef : [
+        _max_components([ for (o = objects) o.metadata.bbox[0] ]),
+        _min_components([ for (o = objects) o.metadata.bbox[1] ])
+    ])
 );
 
 
@@ -63,15 +58,13 @@ function Intersection(objects) = _with_methods(
 //   `render_object`.
 // Arguments:
 //   objects = a list of Objects to enclose. required
-function Hull(objects) = _with_methods(
-    object(
-        type = "hull",
-        children = objects,
-        metadata = _metadata([
-            _min_components([ for (o = objects) o.metadata.bbox[0] ]),
-            _max_components([ for (o = objects) o.metadata.bbox[1] ])
-        ])
-    )
+function Hull(objects) = _object(
+    "hull",
+    object(children = objects),
+    _metadata(_any_undef_bbox(objects) ? undef : [
+        _min_components([ for (o = objects) o.metadata.bbox[0] ]),
+        _max_components([ for (o = objects) o.metadata.bbox[1] ])
+    ])
 );
 
 

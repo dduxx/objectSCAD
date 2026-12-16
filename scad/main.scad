@@ -10,3 +10,4 @@ include <base/shapes/3d.scad>
 include <base/transformations/transforms.scad>
 include <base/booleans/booleans.scad>
 include <base/operations/operations.scad>
+include <base/fluent.scad>
