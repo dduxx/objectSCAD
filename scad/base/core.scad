@@ -37,8 +37,8 @@ function get_type(o) = is_valid_object(o) ? o.type : undef;
 // Transforms and booleans recompute `bbox` from their children so the box always
 // encloses the final geometry.
 
-function _metadata(bbox, module_source = undef) =
-    object(bbox = bbox, debug = false, transparent = false, show_only = false, disable = false, module_source = module_source);
+function _metadata(bbox, module_source = undef, identifier=undef) =
+    object(bbox = bbox, debug = false, transparent = false, show_only = false, disable = false, module_source = module_source, identifier = identifier);
 
 // element-wise min/max over a list of same-length vectors.
 function _min_components(vs) = [for (i = [0 : len(vs[0]) - 1]) min([for (v = vs) v[i]])];
@@ -106,6 +106,9 @@ function _with_methods(obj) = object(
     ),
     disable = function(v = true) _with_methods(
         object(obj, metadata = object(obj.metadata, disable = v))
+    ),
+    identifier = function(n) _with_methods(
+        object(obj, metadata = object(obj.metadata, identifier = n))
     ),
     _core_methods(obj),
     extension_methods(obj)

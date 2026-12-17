@@ -56,7 +56,7 @@ The single module that turns an Object into geometry:
 render_object(Circle(r = 5));
 ```
 
-### `metadata` — bbox and preview flags
+### `metadata` — bbox, preview flags, identifiers
 
 Every Object carries a `metadata` sub-object:
 
@@ -69,6 +69,9 @@ Every Object carries a `metadata` sub-object:
 - `disable` — `*` hide (removed from the model).
 - `module_source` — names the extension module that renders this Object
   (`undef` for the base modules).
+- `identifier` — an identifier you want to attach to the geometry. this
+  can be used for searching or filtering on that geometry later.
+  (`undef` by default).
 
 ```openscad
 echo(Circle(5).metadata.bbox);           // [[-5,-5,0],[5,5,0]]
