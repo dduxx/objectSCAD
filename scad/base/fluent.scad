@@ -27,5 +27,6 @@ function _core_methods(obj) = object(
         slices = undef
     ) LinearExtrude(h, obj, center, twist, scale, slices),
     rotate_extrude = function(angle = 360) RotateExtrude(obj, angle),
-    offset = function(r = undef, delta = undef) Offset(obj, r, delta)
+    offset = function(r = undef, delta = undef) Offset(obj, r, delta),
+    color = function(c, alpha = 1.0) Color(c, obj, alpha)
 );
