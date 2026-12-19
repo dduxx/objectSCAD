@@ -56,7 +56,7 @@ The single module that turns an Object into geometry:
 render_object(Circle(r = 5));
 ```
 
-### `metadata` — bbox, preview flags, identifiers
+### `metadata` — bbox, preview flags, tags
 
 Every Object carries a `metadata` sub-object:
 
@@ -69,7 +69,7 @@ Every Object carries a `metadata` sub-object:
 - `disable` — `*` hide (removed from the model).
 - `module_source` — names the extension module that renders this Object
   (`undef` for the base modules).
-- `identifier` — an identifier you want to attach to the geometry. this
+- `tags` — a set of tag identifiers you want to attach to the geometry. this
   can be used for searching or filtering on that geometry later.
   (`undef` by default).
 

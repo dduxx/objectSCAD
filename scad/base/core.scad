@@ -37,8 +37,8 @@ function get_type(o) = is_valid_object(o) ? o.type : undef;
 // Transforms and booleans recompute `bbox` from their children so the box always
 // encloses the final geometry.
 
-function _metadata(bbox, module_source = undef, identifier=undef) =
-    object(bbox = bbox, debug = false, transparent = false, show_only = false, disable = false, module_source = module_source, identifier = identifier);
+function _metadata(bbox, module_source = undef, tags=undef) =
+    object(bbox = bbox, debug = false, transparent = false, show_only = false, disable = false, module_source = module_source, tags = tags);
 
 // element-wise min/max over a list of same-length vectors.
 function _min_components(vs) = [for (i = [0 : len(vs[0]) - 1]) min([for (v = vs) v[i]])];
@@ -85,6 +85,9 @@ function _rotate_axis(p, a, v) =
     let(u = v / sqrt(_squared_norm(v)), c = cos(a), s = sin(a), d = _dot_product(u, p))
     c * p + s * _cross_product(u, p) + (1 - c) * d * u;
 
+function _combine_tags(current_tags, new_tags) =
+    concat(is_undef(current_tags) ? [] : current_tags, is_list(new_tags) ? new_tags : [new_tags]);
+
 
 // builder-style methods. Every Object gets these; returns a fresh decorated
 // Object so fluent chains (e.g. `Square(10).translate(v).difference(c)`) work.
@@ -107,8 +110,14 @@ function _with_methods(obj) = object(
     disable = function(v = true) _with_methods(
         object(obj, metadata = object(obj.metadata, disable = v))
     ),
-    identifier = function(n) _with_methods(
-        object(obj, metadata = object(obj.metadata, identifier = n))
+    add_tags = function(t) _with_methods(
+        object(
+            obj,
+            metadata = object(
+                obj.metadata,
+                tags = _combine_tags(obj.metadata.tags, t)
+            )
+        )
     ),
     _core_methods(obj),
     extension_methods(obj)
@@ -267,6 +276,10 @@ module _render_body(o) {
             for (c = o.params.children) {
                 render_object(c);
             }
+        }
+    } else if (t == "color") {
+        color(o.params.c, alpha = o.params.alpha) {
+            render_object(o.params.child);
         }
     } else {
         render_object_extension(o);
