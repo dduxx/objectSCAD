@@ -81,3 +81,22 @@ function RotateAxis(a, v, child) = _object(
         _child_bbox(child, function(c) _rotate_axis(c, a, v))
     )
 );
+
+// Function: Color(colorname, child, alpha)
+// Description: displays the child elements using the specified RGB color and alpha value
+//   this is only used for the <F5> preview. if alpha is not provided it defaults to 1 (opaque).
+// Arguments:
+//   c = can be a vector representation of the color [r,g,b,a<optional>], a supported color name,
+//     or a hex code. if alpha is provided in a color vector then it will override the alpha value
+//     argument. required
+//   child = the child element to apply the color too. required
+//   a = the alpha value to apply to the color. if c was a color vector that provided the alpha
+//     then this variable gets overridden by the vector value. optional. default is 1.0
+function Color(c, child, a=1.0) = let(
+    alpha = is_list(c) && len(c) == 4 ? c[3] : a,
+)
+    _object(
+        "color",
+        object(c = c, alpha = alpha, child = child),
+        _metadata(child.metadata.bbox)
+    );
