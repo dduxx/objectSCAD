@@ -11,3 +11,4 @@ include <base/transformations/transforms.scad>
 include <base/booleans/booleans.scad>
 include <base/operations/operations.scad>
 include <base/fluent.scad>
+include <base/utils/tag.scad>
